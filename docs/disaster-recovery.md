@@ -170,7 +170,7 @@ services are removed; no ordinary volumes are purged. Redacted evidence is under
 `test-results/release/`; private archives stay outside that artifact directory.
 
 Regular CI runs this drill. The manual **Packaged recovery campaign** workflow
-runs it separately and retains failure evidence. See [Sprint 5 evidence](evidence/sprint-5.md)
+runs it separately and retains failure evidence. See the [packaged recovery results](evidence/README.md#packaged-verification-and-recovery)
 and the [PostgreSQL 17 dump](https://www.postgresql.org/docs/17/app-pgdump.html),
 [snapshot](https://www.postgresql.org/docs/17/functions-admin.html#FUNCTIONS-SNAPSHOT-SYNCHRONIZATION)
 and [restore](https://www.postgresql.org/docs/17/app-pgrestore.html) documentation.
