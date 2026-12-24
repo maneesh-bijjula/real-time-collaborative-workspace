@@ -203,7 +203,9 @@ export function CollaborativeEditor({
           ) : (
             <>
               <WifiOff size={13} />
-              Offline edits will sync when connected
+              {status === 'limited' || status === 'denied'
+                ? 'Sync paused. Download your text to keep a copy.'
+                : 'Offline edits will sync when connected'}
             </>
           )}
         </span>

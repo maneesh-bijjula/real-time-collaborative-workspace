@@ -8,3 +8,7 @@ coverage
 .benchmark-dist
 apps/web/AGENTS.md
 apps/web/next-env.d.ts
+.release-dist
+.release-tmp
+docs/evidence
+.backups

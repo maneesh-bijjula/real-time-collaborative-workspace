@@ -12,7 +12,7 @@ export interface Profile {
   name: string;
   color: string;
 }
-const DOCUMENTS_KEY = 'commonplace.documents.v1';
+export const DOCUMENTS_KEY = 'commonplace.documents.v1';
 const PROFILE_KEY = 'commonplace.profile.v1';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const ID = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -56,17 +56,25 @@ export function readDocuments(): SavedDocument[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(DOCUMENTS_KEY) || '[]');
     if (!Array.isArray(value)) return [];
+    const seen = new Set<string>();
     return value
       .filter(
         (item): item is SavedDocument =>
           !!item &&
           typeof item === 'object' &&
+          typeof item.id === 'string' &&
           ID.test(item.id) &&
+          typeof item.token === 'string' &&
           TOKEN.test(item.token) &&
           typeof item.title === 'string' &&
           typeof item.updatedAt === 'string' &&
           typeof item.createdAt === 'string',
       )
+      .filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
       .slice(0, 50);
   } catch {
     return [];
@@ -78,6 +86,24 @@ export function rememberDocument(document: SavedDocument): void {
     0,
     50,
   );
+  writeDocuments(documents);
+}
+
+// A refresh can finish after another tab has renamed, added or removed a document.
+export function refreshBookmarks(updates: SavedDocument[]): SavedDocument[] {
+  const byId = new Map(updates.map((item) => [item.id, item]));
+  const current = readDocuments();
+  const merged = current.map((item) => {
+    const update = byId.get(item.id);
+    return update && update.token === item.token && update.updatedAt > item.updatedAt
+      ? update
+      : item;
+  });
+  if (merged.some((item, index) => item !== current[index])) writeDocuments(merged);
+  return merged;
+}
+
+function writeDocuments(documents: SavedDocument[]) {
   try {
     localStorage.setItem(DOCUMENTS_KEY, JSON.stringify(documents));
   } catch {
@@ -90,8 +116,9 @@ export function sharePath(document: Pick<SavedDocument, 'id' | 'token'>): string
 }
 
 export function accessToken(id: string, hash: string): string | null {
-  const fromLink = new URLSearchParams(hash.replace(/^#/, '')).get('key');
-  if (fromLink && TOKEN.test(fromLink)) return fromLink;
+  if (!ID.test(id)) return null;
+  const keys = new URLSearchParams(hash.replace(/^#/, '')).getAll('key');
+  if (keys.length) return keys.length === 1 && TOKEN.test(keys[0]!) ? keys[0]! : null;
   return readDocuments().find((document) => document.id === id)?.token ?? null;
 }
 
@@ -138,7 +165,9 @@ export async function api<T>(
       signal: AbortSignal.timeout(8000),
     },
   );
-  const result = await response.json();
-  if (!response.ok) throw new ApiError(response.status, result.error || 'Request failed');
-  return result as T;
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new ApiError(response.status, result?.error || 'Request failed');
+  }
+  return response.json() as Promise<T>;
 }

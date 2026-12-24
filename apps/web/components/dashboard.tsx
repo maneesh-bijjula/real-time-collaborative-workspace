@@ -20,6 +20,9 @@ import {
 import { Brand } from './brand';
 import {
   api,
+  ApiError,
+  DOCUMENTS_KEY,
+  refreshBookmarks,
   initials,
   readDocuments,
   readProfile,
@@ -47,6 +50,10 @@ export function Dashboard() {
     let alive = true;
     const saved = readDocuments();
     setDocuments(saved);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === DOCUMENTS_KEY || event.key === null) setDocuments(readDocuments());
+    };
+    window.addEventListener('storage', onStorage);
     const person = readProfile();
     saveProfile(person);
     setProfile(person);
@@ -63,16 +70,18 @@ export function Dashboard() {
       }),
     ).then((updated) => {
       if (!alive) return;
-      for (const item of updated) rememberDocument(item);
-      setDocuments(updated);
+      setDocuments(refreshBookmarks(updated));
     });
     return () => {
       alive = false;
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
   useEffect(() => {
-    if (dialog) dialogRef.current?.showModal();
-    else dialogRef.current?.close();
+    if (dialog) {
+      setError('');
+      dialogRef.current?.showModal();
+    } else dialogRef.current?.close();
   }, [dialog]);
 
   async function createDocument(event: React.FormEvent) {
@@ -86,14 +95,22 @@ export function Dashboard() {
       });
       rememberDocument(document);
       router.push(sharePath(document));
-    } catch {
-      setError('Could not create a document. Check your connection and try again.');
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError && failure.status === 429
+          ? 'Too many requests. Wait a moment and try again.'
+          : failure instanceof ApiError && failure.status === 400
+            ? 'Choose a shorter title without control characters.'
+            : 'Could not create a document. Check your connection and try again.',
+      );
       setCreating(false);
     }
   }
 
   const visible = documents
-    .filter((document) => document.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+    .filter((document) =>
+      document.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    )
     .sort((a, b) =>
       sortNewest ? b.updatedAt.localeCompare(a.updatedAt) : a.title.localeCompare(b.title),
     );
@@ -107,7 +124,6 @@ export function Dashboard() {
           <div>
             My workspace<small>A place to think together</small>
           </div>
-          <ChevronDown size={15} />
         </div>
         <p className="nav-label">WORKSPACE</p>
         <nav aria-label="Workspace navigation">
@@ -131,8 +147,8 @@ export function Dashboard() {
             <Users size={27} strokeWidth={1.25} />
             <span className="note-star">✳</span>
           </div>
-          <h3>Better, together.</h3>
-          <p>Share a link. Bring another perspective. Make something good.</p>
+          <h3>Try live editing</h3>
+          <p>Create a document and open its share link in a second window to see both cursors.</p>
           <button
             onClick={() => {
               setTitle('');
@@ -167,16 +183,16 @@ export function Dashboard() {
           <section className="welcome-panel">
             <div>
               <span className="eyebrow">
-                <Sparkles size={13} /> A LITTLE ROOM FOR BIG IDEAS
+                <Sparkles size={13} /> REAL-TIME COLLABORATION
               </span>
               <h1>
-                Your next good idea
+                Write together,
                 <br />
-                starts <em>here.</em>
+                <em>in real time.</em>
               </h1>
               <p>
-                A shared space to write, find your flow,
-                <br className="desktop-break" /> and turn a first thought into something more.
+                Share a private link and edit the same page.
+                <br /> Keep writing offline. Edits merge when you reconnect.
               </p>
               <button
                 className="button button-dark"
@@ -220,7 +236,7 @@ export function Dashboard() {
                 <h2 id="documents-heading">
                   Your documents <span>{documents.length}</span>
                 </h2>
-                <p>Pick up where you left off, or start something new.</p>
+                <p>Recent documents saved in this browser.</p>
               </div>
               <button
                 className="button button-primary"
@@ -234,7 +250,7 @@ export function Dashboard() {
               </button>
             </div>
             <div className="documents-controls">
-              <label className="search-box">
+              <div className="search-box">
                 <Search size={17} />
                 <input
                   aria-label="Search documents"
@@ -242,9 +258,17 @@ export function Dashboard() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
-                <kbd>⌕</kbd>
-              </label>
-              <button className="sort-button" onClick={() => setSortNewest(!sortNewest)}>
+                {query && (
+                  <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+              <button
+                aria-label={sortNewest ? 'Sort by title' : 'Sort by recent edits'}
+                className="sort-button"
+                onClick={() => setSortNewest(!sortNewest)}
+              >
                 <ArrowDownWideNarrow size={16} />
                 {sortNewest ? 'Recently edited' : 'Title A–Z'}
                 <ChevronDown size={13} />
@@ -296,13 +320,11 @@ export function Dashboard() {
                 <span className="empty-icon">
                   <BookOpen size={30} strokeWidth={1.25} />
                 </span>
-                <h3>
-                  {query ? 'No matching documents' : 'Every good thing starts with a blank page.'}
-                </h3>
+                <h3>{query ? 'No matching documents' : 'Create your first document'}</h3>
                 <p>
                   {query
                     ? 'Try a different title or clear your search.'
-                    : 'Create your first document, then invite someone to make it better.'}
+                    : 'Documents you create or open with a share link will appear here.'}
                 </p>
                 {!query && (
                   <button
@@ -349,7 +371,7 @@ export function Dashboard() {
             <FileText size={25} />
           </span>
           <h2 id="create-document-heading">Create a document</h2>
-          <p>A blank page, a fresh perspective.</p>
+          <p>Anyone with the private link can edit. Keep a copy of the link for other devices.</p>
           <label htmlFor="document-title">Document title</label>
           <input
             id="document-title"

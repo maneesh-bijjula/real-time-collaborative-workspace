@@ -2,6 +2,10 @@
 
 A shared writing workspace built with **TypeScript, Next.js, Node.js, Yjs, WebSockets, PostgreSQL, and Redis**. Create a document, share its private link, and edit together with live cursors and presence.
 
+[Run locally](#run-with-docker) · [Editor](docs/screenshots/editor.png) · [Mobile](docs/screenshots/mobile.png) · [Benchmark results](docs/evidence/README.md) · [Recovery tests](docs/disaster-recovery.md)
+
+In the [recorded packaged benchmark](docs/evidence/release-benchmark/analysis.json), 50 simulated writers edited one document across four servers. The three runs measured p95 update propagation of **67.25, 57.84 and 58.13 ms** between Yjs clients on one host. These measurements exclude browser rendering and internet latency.
+
 ![The Commonplace workspace](docs/screenshots/workspace.png)
 
 ## Features
@@ -74,7 +78,9 @@ The default Compose topology has one collaboration server. The cluster integrati
 
 ## Access and persistence behavior
 
-Each document has a random 256-bit access token. The database stores only its SHA-256 hash. HTTP metadata reads and writes require a bearer token; WebSocket sessions authenticate before loading a document. Share links put the token in the URL fragment, which is not sent as part of an HTTP page request. The browser keeps recent document links locally, so the dashboard lists documents known to that browser rather than a public directory.
+Each document has a random 256-bit access token. The database stores only its SHA-256 hash. HTTP metadata reads and writes require a bearer token; WebSocket sessions authenticate before loading a document. Share links put the token in the URL fragment, which is not sent as part of an HTTP page request. The browser keeps up to 50 recent document links locally and updates open dashboards when another tab creates or renames a document, so the dashboard lists documents known to that browser rather than a public directory.
+
+Opening a document without a key can reuse a remembered link. An explicit invalid or repeated key prompts for the complete link.
 
 Anyone holding a complete share link can read and edit that document. Display names are participant labels, not verified identities. The application uses document-level access links without user accounts, per-user roles, link revocation, or audit history. Keep share links private.
 

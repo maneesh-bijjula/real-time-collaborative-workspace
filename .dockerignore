@@ -14,3 +14,13 @@ test-results
 coverage
 .benchmark-dist
 *.log
+
+# Verification data and tooling are never copied into either runtime image.
+docs
+benchmarks
+tests
+scripts
+ops
+.github
+**/*.tsbuildinfo
+**/.DS_Store

@@ -1,8 +1,13 @@
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-bookworm-slim AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
+
+FROM manifests AS server-runtime
+RUN npm ci --workspace apps/server --omit=dev --no-audit --no-fund
+
+FROM manifests AS dependencies
 RUN npm ci --no-audit --no-fund
 
 FROM dependencies AS server-build
@@ -14,8 +19,10 @@ ARG SOURCE_REVISION=uncommitted
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 ENV NODE_ENV=production HOST=0.0.0.0
 WORKDIR /app
-COPY --from=dependencies /app/node_modules ./node_modules
-COPY --from=server-build /app/apps/server ./apps/server
+COPY --from=server-runtime /app/node_modules ./node_modules
+COPY --from=server-build /app/apps/server/package.json ./apps/server/
+COPY --from=server-build /app/apps/server/migrations ./apps/server/migrations
+COPY --from=server-build /app/apps/server/dist ./apps/server/dist
 USER node
 EXPOSE 4000
 CMD ["node", "apps/server/dist/index.js"]

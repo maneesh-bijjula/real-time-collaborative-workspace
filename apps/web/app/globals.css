@@ -114,10 +114,6 @@ input {
   font-size: 12px;
   font-weight: 600;
 }
-.workspace-switch > svg {
-  margin-left: auto;
-  color: #9b9c94;
-}
 .workspace-switch small,
 .sidebar-footer small {
   display: block;
@@ -323,7 +319,7 @@ input {
 .welcome-panel p {
   font-size: 11px;
   line-height: 1.9;
-  color: #8c8d80;
+  color: #545a4c;
   margin: 0 0 20px;
 }
 .button {
@@ -540,12 +536,10 @@ input {
 .search-box input::placeholder {
   color: #a1a699;
 }
-.search-box kbd {
-  font-size: 13px;
-  background: #f2f3ec;
-  padding: 0 4px;
-  border-radius: 3px;
-  color: #a6a99e;
+.search-box button {
+  display: flex;
+  padding: 4px;
+  color: #51584b;
 }
 .sort-button {
   font-size: 10px;
@@ -1441,7 +1435,7 @@ input {
     transform: scale(0.9);
   }
   .welcome-panel p {
-    color: #7f816e;
+    color: #505440;
     font-size: 11px;
   }
   .welcome-panel .eyebrow {

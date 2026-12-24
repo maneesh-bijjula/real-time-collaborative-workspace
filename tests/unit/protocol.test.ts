@@ -12,6 +12,7 @@ describe('untrusted binary protocol', () => {
     new Uint8Array([255]),
     frame(id, 6, (e) => encoding.writeVarString(e, 'private')),
     frame('__proto__', 3),
+    frame(id.toUpperCase(), 3),
     frame(id + '\0session', 3),
     frame(id, 999),
     sync(id, 2, new Uint8Array([255])),

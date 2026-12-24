@@ -316,3 +316,62 @@ test('a permanent socket limit pauses retries and retains exportable local text'
     ),
   ).toBe(1);
 });
+
+test('correcting a broken share link reopens the document in the same tab', async ({ page }) => {
+  const url = await createDocument(page, 'Link correction');
+  await page.evaluate(() => {
+    window.location.hash = 'key=broken';
+  });
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('private share link');
+  await expect(page.getByRole('textbox', { name: 'Document editor' })).toHaveCount(0);
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, new URL(url).hash);
+  await expect(page.getByText('Live collaboration', { exact: true })).toBeVisible();
+});
+
+test('dashboard reflects another tab and handles padded searches and clearing', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  const other = await context.newPage();
+  await createDocument(other, 'Project notes');
+  await expect(page.getByRole('heading', { name: 'Project notes' })).toBeVisible();
+  await other.getByRole('button', { name: 'Project notes' }).click();
+  const title = other.getByLabel('Rename document');
+  await title.fill('Amended notes');
+  await title.press('Enter');
+  const card = page.getByRole('heading', { name: 'Amended notes' });
+  await expect(card).toBeVisible();
+  const query = page.getByLabel('Search documents');
+  await query.fill('  AMENDED  ');
+  await expect(card).toBeVisible();
+  await query.fill('missing');
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(card).toBeVisible();
+  await other.close();
+});
+
+test('rate-limited creation keeps the draft and permits retry', async ({ page }) => {
+  await page.goto('/');
+  await page.route('**/api/documents', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fulfill({
+      status: 429,
+      headers: { 'access-control-allow-origin': new URL(page.url()).origin },
+      body: 'Busy',
+    });
+  });
+  await page.getByRole('button', { name: 'Create a document', exact: true }).click();
+  const title = page.getByLabel('Document title', { exact: true });
+  await title.fill('Preserved title');
+  const create = page.getByRole('button', { name: 'Create document', exact: true });
+  await create.click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Too many requests');
+  await expect(title).toHaveValue('Preserved title');
+  await page.unroute('**/api/documents');
+  await create.click();
+  await expect(page.getByRole('heading', { name: 'Preserved title' })).toBeVisible();
+});

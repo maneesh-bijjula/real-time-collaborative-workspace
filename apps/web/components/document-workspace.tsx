@@ -35,6 +35,16 @@ import {
 import { CollaborativeEditor } from './editor';
 
 export function DocumentWorkspace({ id }: { id: string }) {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const reopen = () => setRevision((value) => value + 1);
+    window.addEventListener('hashchange', reopen);
+    return () => window.removeEventListener('hashchange', reopen);
+  }, []);
+  return <DocumentSession key={id + ':' + revision} id={id} />;
+}
+
+function DocumentSession({ id }: { id: string }) {
   const [document, setDocument] = useState<SavedDocument | null>(null);
   const [profile, setProfile] = useState<Profile>({ name: 'Guest', color: COLORS[0]! });
   const [error, setError] = useState('');
@@ -68,12 +78,15 @@ export function DocumentWorkspace({ id }: { id: string }) {
       })
       .catch((failure: unknown) => {
         if (!alive) return;
-        if (cached && !(failure instanceof ApiError && failure.status === 404)) {
+        if (
+          cached &&
+          (!(failure instanceof ApiError) || failure.status >= 500 || failure.status === 429)
+        ) {
           setDocument(cached);
           setDraftTitle(cached.title);
         } else
           setError(
-            failure instanceof ApiError && failure.status === 404
+            failure instanceof ApiError && [400, 401, 403, 404, 410].includes(failure.status)
               ? 'This link is invalid or the document is unavailable.'
               : 'The workspace server is unavailable. Please try again when it is running.',
           );
@@ -111,7 +124,11 @@ export function DocumentWorkspace({ id }: { id: string }) {
   }
   async function rename(event: React.FormEvent) {
     event.preventDefault();
-    if (!document || !draftTitle.trim()) return;
+    if (!document) return;
+    if (!draftTitle.trim()) {
+      setNotice('Enter a title before saving.');
+      return;
+    }
     try {
       const metadata = await api<DocumentMetadata>(`/api/documents/${document.id}`, {
         method: 'PATCH',
@@ -167,6 +184,9 @@ export function DocumentWorkspace({ id }: { id: string }) {
                   value={draftTitle}
                   onChange={(event) => setDraftTitle(event.target.value)}
                   maxLength={120}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setRenaming(false);
+                  }}
                 />
                 <button className="icon-button" aria-label="Save title" type="submit">
                   <Check size={15} />

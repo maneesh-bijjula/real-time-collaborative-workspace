@@ -21,7 +21,8 @@ export type Frame = {
   payload?: Uint8Array;
   token?: string;
 };
-const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+// PostgreSQL folds UUID case, but WebSocket rooms and their limits are case-sensitive.
+const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/;
 export function decodeFrame(data: Uint8Array, policy: ResourcePolicy): Frame {
   try {
     const decoder = createDecoder(data);

@@ -1,4 +1,4 @@
-# Used only by the owned Sprint 5 drill; both databases are disposable tmpfs.
+# Used only by the recovery drill. Both databases use disposable tmpfs storage.
 services:
   postgres: &postgres
     image: postgres:17-alpine

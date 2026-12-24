@@ -5,6 +5,7 @@ import {
   normalizeProfile,
   readDocuments,
   rememberDocument,
+  refreshBookmarks,
   sharePath,
   textStats,
   type SavedDocument,
@@ -63,5 +64,42 @@ describe('local document bookmarks', () => {
     expect(readDocuments()).toEqual([]);
     memory.set('commonplace.documents.v1', '[null,{},false]');
     expect(readDocuments()).toEqual([]);
+  });
+  it.each(['#key=', '#key=short', '#key=' + first.token + '&key=' + first.token])(
+    'does not substitute a remembered key for an invalid or ambiguous link %s',
+    (hash) => {
+      rememberDocument(first);
+      expect(accessToken(first.id, hash)).toBeNull();
+    },
+  );
+  it('rejects non-string credentials and repeated bookmarks in storage', () => {
+    memory.set(
+      'commonplace.documents.v1',
+      JSON.stringify([
+        { ...first, token: [first.token] },
+        { ...first, id: [first.id] },
+        first,
+        { ...first, title: 'Older' },
+      ]),
+    );
+    expect(readDocuments()).toEqual([first]);
+  });
+  it('preserves edits, removals and ordering made while a refresh was in flight', () => {
+    const second = { ...first, id: '25d3f83f-b3eb-42a4-9f81-66d93dced721' };
+    const renamed = { ...first, updatedAt: '2026-01-03', title: 'Renamed' };
+    rememberDocument(renamed);
+    rememberDocument(second);
+    expect(refreshBookmarks([{ ...first, updatedAt: '2026-01-02' }])).toEqual([second, renamed]);
+    const latest = { ...renamed, updatedAt: '2026-01-04', title: 'Newer' };
+    refreshBookmarks([latest]);
+    expect(readDocuments()).toEqual([second, latest]);
+    memory.clear();
+    expect(refreshBookmarks([latest])).toEqual([]);
+  });
+  it('does not replace a new key with a stale credential', () => {
+    rememberDocument(first);
+    expect(
+      refreshBookmarks([{ ...first, updatedAt: '2026-02-01', token: 'b'.repeat(43) }]),
+    ).toEqual([first]);
   });
 });

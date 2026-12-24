@@ -122,6 +122,7 @@ describe('document HTTP access', () => {
         ).status,
       ).toBe(400);
     }
+    expect((await fetch(`http://127.0.0.1:${firstPort}/api/documents/%ZZ`)).status).toBe(400);
     expect((await fetch(`http://127.0.0.1:${firstPort}/api/documents/not-a-uuid`)).status).toBe(
       400,
     );

@@ -237,6 +237,7 @@ export async function createApplication(
     response.status(404).json({ error: 'Endpoint not found' });
   });
   const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
+    if (error instanceof URIError) return void response.status(400).json({ error: 'Invalid URL' });
     if (error instanceof ZodError)
       return void response.status(400).json({
         error: 'Invalid request',
