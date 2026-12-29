@@ -1,6 +1,6 @@
 # Commonplace
 
-**[Open the live demo](https://commonplace-live.onrender.com)** · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Run locally](#run-with-docker) · [CI results](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/actions/workflows/ci.yaml)
+**[Open the live demo](https://commonplace-live.onrender.com)** · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Run locally](#run-with-docker)
 
 Commonplace is a real-time document editor. Share a link, write in the same paragraph, and see each other’s cursors. If one writer loses their connection, both can keep editing. When they reconnect, their changes merge automatically.
 
@@ -8,7 +8,7 @@ Commonplace is a real-time document editor. Share a link, write in the same para
 2. Type a sentence, select **Share document**, and open the copied link in a private browser window.
 3. Highlight a phrase in one window. Watch the selection move in the other, then edit from either side.
 
-> The [free Render demo](deploy/README.md) can take about a minute to wake up. Anyone with the full link can edit. Use sample text and select **Download text** to keep a copy. Documents reset when the service sleeps or restarts.
+> **[Live demo note](deploy/README.md)** · The demo sleeps when idle and can take about a minute to wake up. Documents reset on sleep or restart. Use **Download text** to keep a copy.
 
 [![Two people editing a design review in Commonplace. Leo’s cursor highlights a phrase in the last bullet.](docs/screenshots/editor.png)](https://commonplace-live.onrender.com)
 
@@ -101,7 +101,7 @@ See [`.env.example`](.env.example) for server settings. Set browser-facing URLs 
 
 ## Tests
 
-The [CI workflow](.github/workflows/ci.yaml) runs browser tests against native builds and packaged containers. It also checks a Redis outage, gateway failover, database restoration and recovery after a server restart.
+The [CI workflow](.github/workflows/ci.yaml) runs browser tests against native builds and packaged containers. It also checks a Redis outage, gateway failover, database restoration and recovery after a server restart. [View CI results](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/actions/workflows/ci.yaml)
 
 ```sh
 # From the repository root with Node.js 24 and Docker
