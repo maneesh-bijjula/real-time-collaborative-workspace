@@ -8,6 +8,12 @@ describe('deployment synchronization configuration', () => {
       redisReconcileIntervalMs: 2000,
     });
   });
+  it('uses TCP by default and accepts an absolute Redis socket path', () => {
+    expect(readConfig({}).redisSocketPath).toBeUndefined();
+    const socket = '/run/demo/redis.sock';
+    expect(readConfig({ REDIS_SOCKET_PATH: socket }).redisSocketPath).toBe(socket);
+    expect(() => readConfig({ REDIS_SOCKET_PATH: 'redis.sock' })).toThrow();
+  });
   it('reads an explicit namespace and interval from the environment', () => {
     expect(
       readConfig({ REDIS_PREFIX: 'commonplace:staging-2', REDIS_RECONCILE_INTERVAL_MS: '500' }),

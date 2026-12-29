@@ -48,6 +48,7 @@ export async function createApplication(
       port: Number(redis.port || 6379),
       prefix: config.redisPrefix,
       options: {
+        path: config.redisSocketPath,
         username: redis.username ? decodeURIComponent(redis.username) : undefined,
         password: redis.password ? decodeURIComponent(redis.password) : undefined,
         db: Number(redis.pathname.slice(1) || 0),

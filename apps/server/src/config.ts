@@ -9,6 +9,7 @@ const environment = z.object({
     .url()
     .default('postgres://workspace:workspace-local@localhost:5433/workspace'),
   REDIS_URL: z.string().url().default('redis://localhost:6380'),
+  REDIS_SOCKET_PATH: z.string().startsWith('/').min(2).max(107).optional(),
   REDIS_PREFIX: z
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$/)
@@ -35,6 +36,7 @@ export interface ServerConfig {
   host: string;
   databaseUrl: string;
   redisUrl: string;
+  redisSocketPath?: string;
   redisPrefix: string;
   redisReconcileIntervalMs?: number;
   allowedOrigins: string[];
@@ -72,6 +74,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     host: parsed.HOST,
     databaseUrl: parsed.DATABASE_URL,
     redisUrl: parsed.REDIS_URL,
+    redisSocketPath: parsed.REDIS_SOCKET_PATH,
     redisPrefix: parsed.REDIS_PREFIX,
     redisReconcileIntervalMs: parsed.REDIS_RECONCILE_INTERVAL_MS,
     allowedOrigins,

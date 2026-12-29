@@ -2,7 +2,9 @@
 
 A shared writing workspace built with **TypeScript, Next.js, Node.js, Yjs, WebSockets, PostgreSQL, and Redis**. Create a document, share its private link, and edit together with live cursors and presence.
 
-[Run locally](#run-with-docker) · [Editor](docs/screenshots/editor.png) · [Mobile](docs/screenshots/mobile.png) · [Benchmark results](docs/evidence/README.md) · [Recovery tests](docs/disaster-recovery.md)
+[**Open live demo**](https://commonplace-live.onrender.com) · [Run locally](#run-with-docker) · [Editor](docs/screenshots/editor.png) · [Mobile](docs/screenshots/mobile.png) · [Benchmark results](docs/evidence/README.md) · [Recovery tests](docs/disaster-recovery.md)
+
+Select **Try live editing**, type a few words, then use **Share document** and open the copied link in a second browser window to see both cursors. The [free demo](deploy/README.md) can take about a minute to wake up. Use sample text and download anything you want to keep. Documents reset when the service sleeps or restarts.
 
 In the [recorded packaged benchmark](docs/evidence/release-benchmark/analysis.json), 50 simulated writers edited one document across four servers. The three runs measured p95 update propagation of **67.25, 57.84 and 58.13 ms** between Yjs clients on one host. These measurements exclude browser rendering and internet latency.
 

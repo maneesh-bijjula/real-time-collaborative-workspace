@@ -22,7 +22,7 @@ RUN mkdir -p /etc/postgresql-common && echo 'create_main_cluster = false' > /etc
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 USER node
-# Ship an empty cluster to keep cold starts short. Only loopback clients can connect.
+# Ship an empty cluster to keep cold starts short. Runtime access uses a private socket directory.
 RUN initdb -D /home/node/pg --no-locale -E UTF8 --auth=trust \
     && pg_ctl -D /home/node/pg -o "-k /tmp -h 127.0.0.1" -w start \
     && createuser -h /tmp workspace && createdb -h /tmp -O workspace workspace \

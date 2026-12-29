@@ -299,10 +299,10 @@ input {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 1.8px;
-  color: #82816d;
+  color: #626857;
 }
 .welcome-panel h1 {
   font-family: var(--serif);
@@ -317,7 +317,7 @@ input {
   color: #7e8162;
 }
 .welcome-panel p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.9;
   color: #545a4c;
   margin: 0 0 20px;
@@ -329,7 +329,7 @@ input {
   justify-content: center;
   padding: 11px 16px;
   border: 1px solid transparent;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   border-radius: 6px;
   transition:
@@ -505,8 +505,8 @@ input {
 }
 .section-heading p {
   margin: 0;
-  font-size: 10px;
-  color: #96998e;
+  font-size: 12px;
+  color: #626857;
 }
 .documents-controls {
   display: flex;
@@ -531,10 +531,10 @@ input {
   outline: 0;
   min-width: 0;
   flex: 1;
-  font-size: 10px;
+  font-size: 13px;
 }
 .search-box input::placeholder {
-  color: #a1a699;
+  color: #626857;
 }
 .search-box button {
   display: flex;
@@ -542,11 +542,11 @@ input {
   color: #51584b;
 }
 .sort-button {
-  font-size: 10px;
+  font-size: 12px;
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #979c8e;
+  color: #626857;
 }
 .document-grid {
   display: grid;
@@ -615,7 +615,7 @@ input {
   padding: 17px 17px 14px;
 }
 .document-type {
-  font-size: 6px;
+  font-size: 8px;
   letter-spacing: 1.5px;
   color: #a4a597;
   font-weight: 600;
@@ -632,7 +632,7 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 8px;
+  font-size: 10px;
   color: #9fa393;
 }
 .new-document-card {
@@ -660,12 +660,12 @@ input {
   margin-bottom: 2px;
 }
 .new-document-card strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: #7d8574;
 }
 .new-document-card small {
-  font-size: 9px;
+  font-size: 10px;
   color: #a2a994;
 }
 .empty-documents {
@@ -695,8 +695,8 @@ input {
   color: #777c6c;
 }
 .empty-documents p {
-  font-size: 10px;
-  color: #a0a590;
+  font-size: 12px;
+  color: #626857;
   line-height: 1.7;
   margin: 0;
 }
@@ -705,7 +705,7 @@ input {
   align-items: center;
   gap: 8px;
   padding: 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--purple);
   margin-top: 15px;
@@ -901,7 +901,7 @@ input {
   white-space: nowrap;
 }
 .document-heading > span {
-  font-size: 9px;
+  font-size: 10px;
   color: #989d8b;
 }
 .document-heading > span > span {
@@ -946,7 +946,7 @@ input {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 11px;
   color: #999b88;
 }
 .connection-badge.connected {
@@ -1159,8 +1159,8 @@ input {
   bottom: 0;
   width: 100%;
   padding: 0 35px;
-  font-size: 8px;
-  color: #939f83;
+  font-size: 10px;
+  color: #626857;
   z-index: 5;
 }
 .editor-footer > span {
@@ -1375,10 +1375,10 @@ input {
     min-height: 280px;
   }
   .welcome-panel p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .eyebrow {
-    font-size: 6px;
+    font-size: 9px;
   }
   .dashboard-content {
     padding: 25px 25px 0;
@@ -1397,6 +1397,11 @@ input {
     padding: 35px 45px 22px;
   }
   .text-style-label {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .welcome-panel .welcome-art {
     display: none;
   }
 }
@@ -1427,19 +1432,21 @@ input {
   }
   .welcome-art {
     position: absolute;
-    right: -120px;
-    top: 35px;
+    right: -26px;
+    bottom: -53px;
     width: 300px;
     height: 260px;
-    opacity: 0.37;
-    transform: scale(0.9);
+    transform-origin: bottom right;
+    transform: scale(0.44);
+    opacity: 1;
   }
   .welcome-panel p {
+    max-width: min(49vw, 235px);
     color: #505440;
-    font-size: 11px;
+    font-size: 13px;
   }
   .welcome-panel .eyebrow {
-    font-size: 6px;
+    font-size: 9px;
   }
   .documents-section {
     padding-top: 29px;
@@ -1448,9 +1455,9 @@ input {
     font-size: 22px;
   }
   .section-heading p {
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.5;
-    max-width: 190px;
+    max-width: 210px;
   }
   .section-heading > .button {
     font-size: 0;
@@ -1493,19 +1500,19 @@ input {
     margin-bottom: 18px;
   }
   .document-type {
-    font-size: 5px;
+    font-size: 8px;
   }
   .card-meta {
-    font-size: 7px;
+    font-size: 10px;
   }
   .new-document-card {
     min-height: 219px;
   }
   .new-document-card strong {
-    font-size: 9px;
+    font-size: 12px;
   }
   .new-document-card small {
-    font-size: 8px;
+    font-size: 10px;
   }
   .empty-documents {
     padding: 26px 19px;
@@ -1546,7 +1553,7 @@ input {
     max-width: 40vw;
   }
   .document-heading > span {
-    font-size: 7px;
+    font-size: 10px;
   }
   .editor-header-actions {
     gap: 10px;
@@ -1570,7 +1577,7 @@ input {
     padding: 0 17px;
   }
   .connection-badge {
-    font-size: 8px;
+    font-size: 11px;
   }
   .participants > span {
     font-size: 0;
@@ -1628,7 +1635,7 @@ input {
   }
   .editor-footer {
     padding: 0 15px;
-    font-size: 7px;
+    font-size: 10px;
   }
   .editor-footer > span:last-child {
     font-size: 0;

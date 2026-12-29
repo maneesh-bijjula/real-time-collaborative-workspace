@@ -27,6 +27,6 @@ Use a Docker web service, repository root build context, `deploy/Dockerfile`, th
 
 Only nginx listens externally. It routes pages to Next.js and forwards API requests and WebSocket upgrades to the collaboration server. The client uses the page origin, including secure WebSockets over HTTPS. Traffic shares the demo's rate limits because the app ignores incoming IP forwarding headers.
 
-PostgreSQL and Redis listen on loopback inside the container. The empty PostgreSQL cluster trusts local connections within this isolated demo. Never expose its ports or attach a persistent volume. The entrypoint checks both the web page and API readiness before opening ingress, then exits if a required process stops. The readiness endpoint checks collaboration dependencies.
+PostgreSQL and Redis have TCP disabled at runtime. They use Unix sockets in a private directory inside the container. PostgreSQL trusts clients with access to that directory. The optional `REDIS_SOCKET_PATH` overrides the TCP host and port in `REDIS_URL`. Never expose its ports or attach a persistent volume. The entrypoint checks both the web page and API readiness before opening ingress, then exits if a required process stops. The readiness endpoint checks collaboration dependencies.
 
 The demo caps open documents at 16, participants at 12 per document and document state at 512 KiB. It uses a different topology from the [benchmark](../docs/evidence/README.md). For persistent storage and multi-server testing, use the [regular deployment](../README.md#run-with-docker).

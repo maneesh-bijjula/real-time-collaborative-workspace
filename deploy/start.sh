@@ -4,8 +4,9 @@ set -euo pipefail
 port=${PORT:-10000}
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) || exit 1
 export ALLOWED_ORIGINS="${RENDER_EXTERNAL_URL:-http://localhost:$port}"
-export DATABASE_URL=postgresql://workspace@127.0.0.1:5432/workspace
-export REDIS_URL=redis://127.0.0.1:6379
+sockets=$(mktemp -d)
+export DATABASE_URL="postgresql://workspace@localhost/workspace?host=$sockets"
+export REDIS_SOCKET_PATH="$sockets/redis.sock"
 export MAX_CONNECTIONS=40 MAX_CONNECTIONS_PER_IP=40 MAX_OPEN_DOCUMENTS=16
 export MAX_DOCUMENT_CLIENTS=12 MAX_DOCUMENT_BYTES=524288
 
@@ -21,18 +22,19 @@ shutdown() {
 trap shutdown EXIT
 trap 'exit 0' TERM INT
 
-postgres -D /home/node/pg -k /tmp -h 127.0.0.1 -c shared_buffers=16MB \
+postgres -D /home/node/pg -k "$sockets" -c listen_addresses="" -c shared_buffers=16MB \
   -c max_connections=20 -c work_mem=1MB -c jit=off &
 db=$!
-redis-server --bind 127.0.0.1 --save '' --appendonly no --maxmemory 24mb --dir /tmp &
+redis-server --port 0 --unixsocket "$REDIS_SOCKET_PATH" --unixsocketperm 600 --save '' --appendonly no --maxmemory 24mb --dir /tmp &
 redis=$!
 HOSTNAME=127.0.0.1 PORT=3000 node --max-old-space-size=120 web/apps/web/server.js &
 web=$!
 
 for attempt in {1..60}; do
-  if pg_isready -q -h 127.0.0.1 -U workspace -d workspace && redis-cli ping | grep -q PONG; then
+  if pg_isready -q -h "$sockets" -U workspace -d workspace && redis-cli -s "$REDIS_SOCKET_PATH" ping | grep -q PONG; then
     break
   fi
+  if ((attempt == 60)); then echo "Datastores unavailable" >&2; exit 1; fi
   sleep 0.25
 done
 HOST=127.0.0.1 PORT=4000 node --max-old-space-size=144 apps/server/dist/index.js &
