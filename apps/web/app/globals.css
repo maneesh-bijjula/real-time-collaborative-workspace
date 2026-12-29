@@ -1659,3 +1659,15 @@ input {
     scroll-behavior: auto !important;
   }
 }
+.demo-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #574672;
+  padding: 10px 18px;
+  background: var(--purple-light);
+  text-align: center;
+}
+.dashboard-content .demo-note {
+  margin-top: 14px;
+  border-radius: 10px;
+}

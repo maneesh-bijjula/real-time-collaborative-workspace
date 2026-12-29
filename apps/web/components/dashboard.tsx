@@ -22,6 +22,7 @@ import {
   api,
   ApiError,
   DOCUMENTS_KEY,
+  demo,
   refreshBookmarks,
   initials,
   readDocuments,
@@ -84,14 +85,14 @@ export function Dashboard() {
     } else dialogRef.current?.close();
   }, [dialog]);
 
-  async function createDocument(event: React.FormEvent) {
-    event.preventDefault();
+  async function createDocument(name: string) {
+    if (creating) return;
     setCreating(true);
     setError('');
     try {
       const document = await api<SavedDocument>('/api/documents', {
         method: 'POST',
-        body: { title: title.trim() || 'Untitled document' },
+        body: { title: name.trim() || 'Untitled document' },
       });
       rememberDocument(document);
       router.push(sharePath(document));
@@ -183,7 +184,8 @@ export function Dashboard() {
           <section className="welcome-panel">
             <div>
               <span className="eyebrow">
-                <Sparkles size={13} /> REAL-TIME COLLABORATION
+                <Sparkles size={13} />{' '}
+                {demo ? 'COMMONPLACE · LIVE DEMO' : 'REAL-TIME COLLABORATION'}
               </span>
               <h1>
                 Write together,
@@ -191,17 +193,33 @@ export function Dashboard() {
                 <em>in real time.</em>
               </h1>
               <p>
-                Share a private link and edit the same page.
-                <br /> Keep writing offline. Edits merge when you reconnect.
+                {demo ? (
+                  <>
+                    Open a page and type a few words.
+                    <br />
+                    Share the link in a second window to see both cursors.
+                  </>
+                ) : (
+                  <>
+                    Share a private link and edit the same page.
+                    <br /> Keep writing offline. Edits merge when you reconnect.
+                  </>
+                )}
               </p>
               <button
                 className="button button-dark"
+                disabled={creating}
                 onClick={() => {
+                  if (demo) {
+                    void createDocument('Team notebook');
+                    return;
+                  }
                   setTitle('');
                   setDialog(true);
                 }}
               >
-                Create a document <ArrowRight size={16} />
+                {demo ? (creating ? 'Opening…' : 'Try live editing') : 'Create a document'}{' '}
+                <ArrowRight size={16} />
               </button>
             </div>
             <div className="welcome-art" aria-hidden="true">
@@ -230,13 +248,28 @@ export function Dashboard() {
             </div>
           </section>
 
+          {demo && (
+            <div className="demo-note">
+              <strong>Temporary demo</strong> · Documents reset when the server sleeps or restarts.
+              Use sample text only.
+            </div>
+          )}
+          {!dialog && error && (
+            <p className="error-message" role="alert">
+              {error}
+            </p>
+          )}
           <section className="documents-section" aria-labelledby="documents-heading">
             <div className="section-heading">
               <div>
                 <h2 id="documents-heading">
                   Your documents <span>{documents.length}</span>
                 </h2>
-                <p>Recent documents saved in this browser.</p>
+                <p>
+                  {demo
+                    ? 'Recent links in this browser may expire.'
+                    : 'Recent documents saved in this browser.'}
+                </p>
               </div>
               <button
                 className="button button-primary"
@@ -358,7 +391,12 @@ export function Dashboard() {
           if (event.target === dialogRef.current) setDialog(false);
         }}
       >
-        <form onSubmit={createDocument}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createDocument(title);
+          }}
+        >
           <button
             className="icon-button dialog-close"
             type="button"

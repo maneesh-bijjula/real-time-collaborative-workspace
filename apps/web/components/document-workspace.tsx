@@ -21,6 +21,7 @@ import {
   api,
   ApiError,
   COLORS,
+  demo,
   initials,
   normalizeProfile,
   readDocuments,
@@ -87,7 +88,9 @@ function DocumentSession({ id }: { id: string }) {
         } else
           setError(
             failure instanceof ApiError && [400, 401, 403, 404, 410].includes(failure.status)
-              ? 'This link is invalid or the document is unavailable.'
+              ? demo
+                ? 'This demo link is invalid or has expired. Start a new document in the workspace.'
+                : 'This link is invalid or the document is unavailable.'
               : 'The workspace server is unavailable. Please try again when it is running.',
           );
       });
@@ -233,6 +236,12 @@ function DocumentSession({ id }: { id: string }) {
           </button>
         </div>
       </header>
+      {demo && (
+        <div className="demo-note">
+          <strong>Temporary demo</strong> · Use Download text before leaving. Documents reset when
+          the server sleeps or restarts.
+        </div>
+      )}
       {profileOpen && (
         <section className="profile-popover" aria-label="Your profile">
           <strong>Your presence</strong>

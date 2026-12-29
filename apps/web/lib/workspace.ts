@@ -1,3 +1,13 @@
+export const demo = process.env.NEXT_PUBLIC_DEMO === '1';
+
+export function collaborationUrl() {
+  if (!demo)
+    return process.env.NEXT_PUBLIC_COLLABORATION_URL || 'ws://localhost:4000/collaboration';
+  const url = new URL('/collaboration', window.location.origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.href;
+}
+
 export interface DocumentMetadata {
   id: string;
   title: string;
@@ -153,7 +163,7 @@ export async function api<T>(
   options: { token?: string; method?: string; body?: unknown } = {},
 ): Promise<T> {
   const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${path}`,
+    `${demo ? '' : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${path}`,
     {
       method: options.method || 'GET',
       headers: {

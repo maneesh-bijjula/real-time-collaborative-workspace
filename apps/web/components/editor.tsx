@@ -29,6 +29,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {
+  collaborationUrl,
+  demo,
   initials,
   normalizeProfile,
   textStats,
@@ -71,7 +73,7 @@ export function CollaborativeEditor({
         onNotice('Offline storage is unavailable. Stay online or download your text.');
     });
     const provider = new HocuspocusProvider({
-      url: process.env.NEXT_PUBLIC_COLLABORATION_URL || 'ws://localhost:4000/collaboration',
+      url: collaborationUrl(),
       name: document.id,
       token: document.token,
       document: ydoc,
@@ -213,7 +215,7 @@ export function CollaborativeEditor({
           {live && databaseSave === 'saved' ? (
             <>
               <Check size={13} />
-              Saved to database
+              {demo ? 'Saved for this session' : 'Saved to database'}
             </>
           ) : !live ? (
             'Database save unconfirmed'
