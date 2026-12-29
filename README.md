@@ -1,40 +1,83 @@
-# Commonplace · Real-Time Collaborative Workspace
+# Commonplace
 
-A shared writing workspace built with **TypeScript, Next.js, Node.js, Yjs, WebSockets, PostgreSQL, and Redis**. Create a document, share its private link, and edit together with live cursors and presence.
+**[Open the live demo](https://commonplace-live.onrender.com)** · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Run locally](#run-with-docker) · [CI results](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/actions/workflows/ci.yaml)
 
-[**Open live demo**](https://commonplace-live.onrender.com) · [Run locally](#run-with-docker) · [Editor](docs/screenshots/editor.png) · [Mobile](docs/screenshots/mobile.png) · [Benchmark results](docs/evidence/README.md) · [Recovery tests](docs/disaster-recovery.md)
+Commonplace is a real-time document editor. Share a link, write in the same paragraph, and see each other’s cursors. If one writer loses their connection, both can keep editing. When they reconnect, their changes merge automatically.
 
-Select **Try live editing**, type a few words, then use **Share document** and open the copied link in a second browser window to see both cursors. The [free demo](deploy/README.md) can take about a minute to wake up. Use sample text and download anything you want to keep. Documents reset when the service sleeps or restarts.
+1. Open the demo and select **Try live editing**. No account is required.
+2. Type a sentence, select **Share document**, and open the copied link in a private browser window.
+3. Highlight a phrase in one window. Watch the selection move in the other, then edit from either side.
 
-In the [recorded packaged benchmark](docs/evidence/release-benchmark/analysis.json), 50 simulated writers edited one document across four servers. The three runs measured p95 update propagation of **67.25, 57.84 and 58.13 ms** between Yjs clients on one host. These measurements exclude browser rendering and internet latency.
+> The [free Render demo](deploy/README.md) can take about a minute to wake up. Anyone with the full link can edit. Use sample text and select **Download text** to keep a copy. Documents reset when the service sleeps or restarts.
 
-![The Commonplace workspace](docs/screenshots/workspace.png)
+[![Two people editing a design review in Commonplace. Leo’s cursor highlights a phrase in the last bullet.](docs/screenshots/editor.png)](https://commonplace-live.onrender.com)
 
-## Features
+[Mobile editor](docs/screenshots/mobile.png) · [Workspace dashboard](docs/screenshots/workspace.png) · [Full-size editor](docs/screenshots/editor.png)
 
-- Rich text editing with headings, bold, italic, lists, quotes, code blocks, and collaborative undo/redo.
-- Live document synchronization through Yjs CRDTs and Hocuspocus WebSockets.
-- Shared cursors, selection highlights, participant presence, and editable display names.
-- PostgreSQL storage of Yjs binary state, with transactional merging of concurrent snapshots.
-- Separate database-confirmed save status, automatic persistence retries, and tested application-crash recovery for confirmed saves.
-- Redis synchronization across server instances, periodic missed-message repair, and tested four-process reconnect recovery.
-- IndexedDB document copies, offline editing in an open page, and automatic merging on reconnect.
-- Private share links, hashed server-side access tokens, document renaming, search, and text export.
-- Bounded socket/authentication/message/document admission, protected Prometheus metrics, dependency readiness, and structured logs.
-- Responsive interface, Docker services, versioned SQL migrations, and automated CI.
-- Consistent PostgreSQL backup/restore tools, migration/startup recovery checks, and tested packaged restart/recovery procedures.
+## Architecture
+
+An edit can reach a collaborator before PostgreSQL commits it. Commonplace shows **sync status** and **save status** separately so writers can tell when their latest changes have reached the database.
+
+```mermaid
+flowchart LR
+    A[Next.js editor A] <-->|WebSocket| S1[Node.js server A]
+    B[Next.js editor B] <-->|WebSocket| S2[Node.js server B]
+    S1 <-->|Pub/Sub| R[(Redis)]
+    S2 <-->|Pub/Sub| R
+    S1 <-->|Snapshots| P[(PostgreSQL)]
+    S2 <-->|Snapshots| P
+    A <--> I1[(IndexedDB A)]
+    B <--> I2[(IndexedDB B)]
+```
+
+The diagram shows two collaboration servers. The live demo and default Docker Compose setup each run one. The [cluster tests](docs/synchronization.md#disposable-four-container-deployment) run four behind nginx.
+
+- **Editing.** The [TypeScript frontend](apps/web/) uses Next.js and Tiptap for rich text, formatting and collaborative undo. Yjs merges concurrent edits. Hocuspocus carries document updates, cursor positions and selections over WebSockets.
+- **Reconnection.** IndexedDB keeps a local copy so writers can continue in an open tab. The [Node.js servers](apps/server/) exchange updates through Redis Pub/Sub and [repair missed updates](docs/synchronization.md) after interruptions.
+- **Persistence.** Each [snapshot write](apps/server/src/documents.ts) locks the PostgreSQL row and merges the incoming Yjs state with the stored state before committing. This protects newer edits and deletions when servers save out of order.
+
+### Access and persistence behavior
+
+Each document has a random 256-bit key. The share link carries it in the URL fragment, which stays out of the page request. The server stores only its SHA-256 hash and checks access for both the API and WebSocket connection. The dashboard lists up to 50 recent links stored in that browser. Display names identify cursors and provide no access control.
+
+| Editor status            | What it confirms                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Changes synced**       | The collaboration provider acknowledged the current updates.                                                                                                |
+| **Saved to database**    | A separate read verified that committed PostgreSQL state matches the editor, including deletions. The temporary demo calls this **Saved for this session**. |
+| **Offline copy enabled** | IndexedDB restored the local copy. Individual writes can still fail.                                                                                        |
+
+If a write fails, the server retries even after the last writer disconnects. An abrupt crash can still lose unconfirmed edits. Offline editing requires an already loaded page. See the [persistence contract](docs/persistence.md) and [share-link security model](docs/security.md) for failure cases and limits.
+
+## Benchmarks
+
+**50 simulated writers** edited one document across **four server instances**. Each writer made two edits per second in three 120-second windows. Every campaign recorded all **1,764,000** expected peer samples and passed all **30** controlled reconnect trials within two seconds.
+
+| Campaign                              | Propagation p95 by window (ms) | Slowest reconnect (ms) | Evidence                                                                                                                  |
+| ------------------------------------- | ------------------------------ | ---------------------: | ------------------------------------------------------------------------------------------------------------------------- |
+| Ubuntu, native Node processes         | 46.47 / 45.89 / 42.59          |                 140.47 | [Analysis](docs/evidence/ubuntu-native/analysis.json) · [Raw samples and checksums](docs/evidence/ubuntu-native/)         |
+| Ubuntu, Docker containers             | 41.30 / 44.02 / 39.27          |                 177.15 | [Analysis](docs/evidence/ubuntu-docker/analysis.json) · [Raw samples and checksums](docs/evidence/ubuntu-docker/)         |
+| Ubuntu, packaged release at `e9283a9` | 67.25 / 57.84 / 58.13          |                 177.60 | [Analysis](docs/evidence/release-benchmark/analysis.json) · [Raw samples and checksums](docs/evidence/release-benchmark/) |
+
+These single-host measurements track an edit from the source to the peer’s Yjs model. They exclude browser rendering and internet latency. The campaigns used different machines and revisions. These results describe the four-server tests. The public demo runs on a single instance.
+
+[Workload and reproduction commands](docs/benchmarks.md) · [Raw results and checksums](docs/evidence/README.md#collaboration-benchmarks) · [Recovery evidence](docs/evidence/README.md#packaged-verification-and-recovery)
 
 ## Run with Docker
 
-Install Docker with the Compose plugin, then run:
+With Docker and the Compose plugin installed, run the following from a terminal.
 
 ```sh
+git clone https://github.com/maneesh-bijjula/real-time-collaborative-workspace.git
+cd real-time-collaborative-workspace
 docker compose up --build -d
 ```
 
-Open [localhost:3000](http://localhost:3000), create a document, and click **Share document**. Open that complete link in another browser or incognito window to collaborate.
+Open [localhost:3000](http://localhost:3000) and select **Create a document**. Use **Share document** to copy the complete link. If clipboard access is blocked, the editor displays a selectable link.
 
-If clipboard access is unavailable, Share document displays the complete private link in a selectable field for manual copying. This also works when the current page was opened using a remembered token and its address has no share key.
+Run `docker compose down` to stop the services. The named PostgreSQL volume retains local documents. Keep the full share link if you plan to clear browser storage.
+
+<details>
+<summary>Local ports and development setup</summary>
 
 | Service            | Local address                  |
 | ------------------ | ------------------------------ |
@@ -44,11 +87,7 @@ If clipboard access is unavailable, Share document displays the complete private
 | PostgreSQL         | `localhost:5433`               |
 | Redis              | `localhost:6380`               |
 
-Exposed Compose ports bind to localhost. `docker compose down` retains the PostgreSQL data volume. Redis carries transient synchronization messages; persistent document content lives in PostgreSQL.
-
-## Develop locally
-
-Use Node.js 24 and Docker:
+Ports bind to localhost. To run the application in development mode, start only the datastores in Docker and use Node.js 24 from the repository root.
 
 ```sh
 npm ci
@@ -56,52 +95,55 @@ docker compose up -d postgres redis
 npm run dev
 ```
 
-The defaults match the local service ports above. Optional backend settings are listed in `.env.example`. Compose reads the root `.env`; native workspace commands accept exported variables or `.env` in their working directory. Browser-facing API and WebSocket URLs can be set in `apps/web/.env.local` before building. The backend and frontend must be rebuilt together when changing the collaboration protocol or editor schema.
+See [`.env.example`](.env.example) for server settings. Set browser-facing URLs in `apps/web/.env.local` before building. Rebuild both applications together after changing the editor schema or collaboration protocol.
 
-## Architecture
+</details>
 
-```mermaid
-flowchart LR
-    A[Next.js editor A] <-->|Yjs updates + awareness| S1[Node.js / Hocuspocus]
-    B[Next.js editor B] <-->|Yjs updates + awareness| S2[Node.js / Hocuspocus]
-    S1 <-->|Pub/Sub| R[(Redis)]
-    R <-->|Pub/Sub| S2
-    S1 <-->|binary CRDT state| P[(PostgreSQL)]
-    S2 <-->|binary CRDT state| P
-    A <--> I1[(Browser IndexedDB)]
-    B <--> I2[(Browser IndexedDB)]
+## Tests
+
+The [CI workflow](.github/workflows/ci.yaml) runs browser tests against native builds and packaged containers. It also checks a Redis outage, gateway failover, database restoration and recovery after a server restart.
+
+```sh
+# From the repository root with Node.js 24 and Docker
+npm ci
+npm run typecheck
+npm test
+npm run test:operations
+npm run test:integration
+npx playwright install chromium
+npm run test:e2e
 ```
 
-Tiptap provides the rich text editor; Yjs merges concurrent operations; Hocuspocus handles synchronization, awareness, and WebSocket sessions. The application supplies document APIs, share-link authorization, PostgreSQL persistence, Redis configuration, browser storage, and the workspace interface.
+The integration and browser commands create isolated test services on random local ports. Test databases must end in `_test` because these suites can clear document data.
 
-Snapshot writes lock their document row and merge the incoming Yjs state with the stored state before committing with `synchronous_commit=on`. An older snapshot therefore cannot overwrite a newer CRDT history or resurrect deleted text. PostgreSQL transactions coordinate persistence across instances; Redis is used for synchronization rather than a best-effort persistence lock. Migrations run transactionally under an advisory lock and verify checksums of previously applied files.
+<details>
+<summary>Test the packaged cluster or the live demo</summary>
 
-The default Compose topology has one collaboration server. The cluster integration suite starts four independent Node processes and verifies concurrent edits, presence, Redis reconnection, offline migration, and restart recovery. A disposable four-container topology adds a shared nginx gateway; see [synchronization and reconnects](docs/synchronization.md).
+Run the browser suite against disposable containers with a separate database.
 
-## Access and persistence behavior
+```sh
+docker compose -p commonplace-verify -f compose.verify.yaml -f compose.cluster.yaml up -d --build --wait
+E2E_EXTERNAL=1 E2E_BASE_URL=http://localhost:3100 \
+  DATABASE_URL=postgres://workspace:workspace-local@localhost:15434/workspace_verify_test \
+  E2E_CLUSTER_WEBSOCKETS=ws://localhost:4100/collaboration,ws://localhost:4101/collaboration,ws://localhost:4102/collaboration,ws://localhost:4103/collaboration \
+  npm run test:e2e
+docker compose -p commonplace-verify -f compose.verify.yaml -f compose.cluster.yaml down
+```
 
-Each document has a random 256-bit access token. The database stores only its SHA-256 hash. HTTP metadata reads and writes require a bearer token; WebSocket sessions authenticate before loading a document. Share links put the token in the URL fragment, which is not sent as part of an HTTP page request. The browser keeps up to 50 recent document links locally and updates open dashboards when another tab creates or renames a document, so the dashboard lists documents known to that browser rather than a public directory.
+Use `npm run test:release` for the [migration and recovery drill](docs/disaster-recovery.md). To verify the deployed demo, run the following after installing Chromium. It creates one temporary notebook and checks access, two-way editing, presence, save confirmation and text export.
 
-Opening a document without a key can reuse a remembered link. An explicit invalid or repeated key prompts for the complete link.
+```sh
+node scripts/check-demo.mjs https://commonplace-live.onrender.com
+```
 
-Anyone holding a complete share link can read and edit that document. Display names are participant labels, not verified identities. The application uses document-level access links without user accounts, per-user roles, link revocation, or audit history. Keep share links private.
-
-Server snapshots are debounced for 300 ms, with a maximum debounce of one second. The interface distinguishes three independent states:
-
-- **Changes synced** means the collaboration provider has acknowledged the current updates.
-- **Saved to database** means an authenticated check read committed PostgreSQL state whose Yjs snapshot matches the editor's current state, including deletions. A new local/remote edit or connection change invalidates that confirmation. While online and awaiting confirmation, checks run every 500 ms; checks stop once the current state is confirmed.
-- **Offline copy enabled** means initial IndexedDB restoration completed. It is not a per-edit browser-disk acknowledgement.
-- **Offline copy unavailable** means browser storage could not open or a transaction failed. Online collaboration and database confirmation continue independently; stay online or download your text. The existing cache is retained rather than deleted on failure. Reload after resolving browser permissions or capacity to try local storage again.
-
-Failed writes retry automatically, with exponential backoff and jitter capped at five seconds, even if no further edits occur or the last editor disconnects. Pending saves keep their server document loaded. Changes received through Redis are also scheduled for persistence. The interface shows **Database save delayed; retrying…** when the database check fails or a failed write is pending, and **Database save unconfirmed** while disconnected.
-
-Graceful shutdown closes collaboration connections, flushes pending stores, and allows retries for up to 12 seconds. If it must abandon a pending save, shutdown reports failure and the process exits unsuccessfully; an outer 15-second process deadline bounds a stalled shutdown. An abrupt server crash can still lose **unconfirmed** edits that have not reached PostgreSQL or another surviving client. Confirmed saves are tested against application-process crashes with PostgreSQL and its storage intact, not database-volume destruction. Browser-local copies provide an additional recovery path and merge when reconnected.
-
-See the [persistence contract](docs/persistence.md) for protocol, failure behavior, and limits. Rebuild the browser and backend together for this save-confirmation protocol; an older backend cannot provide the new database confirmation.
-
-Offline editing works in an already loaded document. IndexedDB restores local content when the page is available, but the app does not install a service worker to load an uncached page without a network. Clearing browser storage removes local copies and the recent-document list; retain the full share link to reopen a document afterward.
+</details>
 
 ## API
+
+<details>
+<summary>Document endpoints, WebSockets and health checks</summary>
+
+The table describes the backend. The [demo proxy](deploy/nginx.conf) exposes the document API, collaboration socket and readiness check.
 
 | Method    | Path                 | Behavior                                                                                  |
 | --------- | -------------------- | ----------------------------------------------------------------------------------------- |
@@ -113,80 +155,15 @@ Offline editing works in an already loaded document. IndexedDB restores local co
 | GET       | `/metrics`           | Per-instance Prometheus data with a separate configured operator bearer secret            |
 | WebSocket | `/collaboration`     | Hocuspocus protocol; document ID and token supplied through its provider                  |
 
-Titles are trimmed, limited to 120 characters, and validated before parameterized SQL queries. The API rejects unknown fields and malformed input. Per-instance token buckets limit API requests, creation (30/minute with an initial burst of 30), upgrades, and authentication attempts per source IP or IPv6 /64. HTTP and WebSocket origins are explicitly allowlisted when present; access tokens remain the document authorization boundary. The bounded transport validates/stages updates before applying them and rejects cross-document traffic even against warm documents. See the [security contract and limits](docs/security.md) for exact policy, capability limitations, and trusted-proxy settings.
+Titles must contain 1–120 characters after trimming. The server rejects unknown fields and control characters. [Resource limits](docs/security.md#bounded-processing) cover document creation, connections, authentication and message sizes.
 
-## Tests
-
-```sh
-# Pure unit tests; no services required.
-npm test
-
-# Automatically owned temporary PostgreSQL/Redis, random loopback ports.
-npm run test:integration
-
-# Type-check application and test code.
-npm run typecheck
-
-# Install Chromium once, then test the interface.
-npx playwright install chromium
-npm run test:e2e
-
-# Backup format/integrity/guard regressions; no services required.
-npm run test:operations
-
-# Real final-image migration, disaster recovery, and restart drill.
-npm run test:release
-```
-
-The default integration and browser commands create unique `commonplace-test-*` projects with tmpfs databases and remove only those services. Inherited development URLs are replaced with owned test endpoints. Browser tests build production code for their random API port, verify that API with a per-run operator secret, and never reuse an existing web server. Direct Playwright invocation is refused; direct Vitest integration invocation requires explicit isolated `TEST_DATABASE_URL` and `TEST_REDIS_URL`. Database names must end in `_test`; integration tests can clear test document data. Test artifacts live below `test-results/`, with browser cleanup confined to `test-results/browser`.
-
-Coverage includes authorization, validation, SQL-like input, concurrent CRDT edits, offline merging, presence cleanup, four-process Redis recovery, transactional snapshot merging, process-crash recovery, text export, search, and mobile layout. GitHub Actions checks production builds, runs native and final-image browser suites, and verifies a real Redis outage plus gateway failover on the disposable four-container topology.
-
-Durability regressions additionally cover deletion-only changes, stale responses, edits during an in-flight write, retries after a PostgreSQL transaction failure, pending saves after the last client disconnects, SIGKILL recovery with fresh clients, and successful/failed graceful shutdown. Browser SQL write-failure injection runs only when `DATABASE_URL` names a database ending in `_test`; connection-failure injection is further restricted to dedicated `workspace*_test` databases and requires the test fixture's administrative privileges.
-
-To test the final Docker images without ordinary application volumes:
-
-```sh
-docker compose -p commonplace-verify -f compose.verify.yaml -f compose.cluster.yaml up -d --build --wait
-E2E_EXTERNAL=1 E2E_BASE_URL=http://localhost:3100 \
-  DATABASE_URL=postgres://workspace:workspace-local@localhost:15434/workspace_verify_test \
-  npm run test:e2e
-docker compose -p commonplace-verify -f compose.verify.yaml -f compose.cluster.yaml down
-```
-
-This disposable stack uses ports 3100 (web), 4100–4103 (direct APIs/WebSockets), 4200 (gateway), and 15434 (test PostgreSQL). External browser mode validates the named project's actual temporary database, URL/port bindings and cluster endpoints before executing tests. CI runs the complete native-production and final-image browser suites, including fresh-browser recovery after all servers restart. Docker build arguments `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_COLLABORATION_URL` configure browser endpoints at build time.
-
-Functional synchronization and recovery across four independent Node processes and four packaged server containers are tested. A full Ubuntu/Node 24 native-process benchmark verified 50 protocol writers across four production Node instances at two mutations/second each: three 120-second measured windows produced **46.47, 45.89 and 42.59 ms p95** propagation latency, with all **1,764,000** expected peer samples and correctness checks complete. All 30 controlled reconnect trials converged within two seconds, with a **140.47 ms maximum**. These are source-mutation-to-Yjs-model measurements on the recorded single-host environment; they do not measure browser rendering or WAN latency.
-
-A subsequent full Ubuntu Docker campaign verified the same frozen workload across four production server containers: **41.30, 44.02 and 39.27 ms p95**, all **1,764,000** expected peer samples, and all **30 reconnect trials** passing with a **177.15 ms maximum**. The controller now distributes its 50 replicas across four worker isolates to bound GC stalls; source and recipient timestamps are captured before IPC. Both accepted campaigns used the same workload and correctness checks. The accepted Docker run used a four-CPU Intel host; the native result used a separate AMD host, so they are not a performance comparison or a universal capacity promise. See [benchmark results and limits](docs/evidence/README.md#collaboration-benchmarks), the [versioned workload and reproduction commands](docs/benchmarks.md), and the [four-instance packaged verification commands](docs/synchronization.md#disposable-four-container-deployment).
-
-The release benchmark on clean source `e9283a9` also passed the full Docker contract on a separate four-CPU AMD Ubuntu runner: **67.25, 57.84 and 58.13 ms p95**, all **1,764,000** expected peer samples, and all **30 reconnect trials** passing with a **177.60 ms maximum**. [Release benchmark evidence](docs/evidence/README.md#collaboration-benchmarks).
+</details>
 
 ## Security and operations
 
-Use the [deployment and rollback guide](docs/deployment.md) for source-labeled images, explicit migration preflight, HTTPS/WSS edge setup, upgrades and rollback decisions. The [backup and recovery runbook](docs/disaster-recovery.md) provides `npm run db:backup` and `npm run db:restore`: one consistent PostgreSQL snapshot, a private hashed archive, and restoration only to a new database in a separate deployment. A backup covers its recorded snapshot cutoff, not later edits or lost share links. Regular CI exercises real-image restore, migration/startup failure, preserved formatting/deletions and later confirmed-write restart recovery. The [evidence index](docs/evidence/README.md) maps capabilities and claims to their tests, artifacts and limits.
-
-The default topology is a localhost development setup. Public deployments require HTTPS/WSS, private backend networks, strong independent secrets, exact origin configuration, and correctly restricted trusted proxies. Complete-link holders can read/edit their document; display names are not verified identities. The project does not implement accounts, per-user roles, link revocation, or a distributed quota.
-
-Read [capability security and resource limits](docs/security.md) and the [operations runbook](docs/operations.md) before deployment. `/live` and `/ready` serve different purposes; a database failure, stalled Redis command, failed save, or aging persistence debt makes readiness false. Optional `/metrics` requires `METRICS_TOKEN` and must be scraped separately on every private instance. The example gateway blocks operator routes. Validated Prometheus alert rules and failure/healthy fixtures are under `ops/prometheus/`.
-
-Policy rejections pause browser retries and retain local text for export. Limits bound admitted work; their defaults are not benchmark-derived capacity promises. See the [security and resource policy](docs/security.md) for authorization, failure, resource, and packaged verification scope.
-
-## Project structure
-
-```text
-apps/web/         Next.js interface, rich text editor, browser storage
-apps/server/      Express APIs, Hocuspocus server, PostgreSQL storage
-tests/unit/       Validation, token handling, workspace utilities
-tests/integration/ HTTP, WebSocket, persistence, Redis tests
-tests/e2e/        Independent browser sessions and interface flows
-```
-
-## References
-
-- [Yjs documentation](https://docs.yjs.dev/)
-- [Hocuspocus database persistence](https://tiptap.dev/docs/hocuspocus/server/extensions/database)
-- [Hocuspocus Redis synchronization](https://tiptap.dev/docs/hocuspocus/server/extensions/redis)
-- [Tiptap collaboration](https://tiptap.dev/docs/editor/extensions/functionality/collaboration)
+- [Deployment and rollback](docs/deployment.md) covers HTTPS, private services, migration checks and versioned images.
+- [Operations](docs/operations.md) explains readiness, protected Prometheus metrics, alerts and incident response.
+- [Backup and restore](docs/disaster-recovery.md) walks through restoring a PostgreSQL snapshot into a fresh database. A backup cannot recover a lost share key.
+- [Security](docs/security.md) explains link permissions, trusted proxies and rate limits. The app has no per-user roles, link revocation or audit history.
 
 [MIT License](LICENSE)
