@@ -2,6 +2,8 @@
 
 **[Open the live demo](https://commonplace-live.onrender.com)** · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Run locally](#run-with-docker)
 
+[![GitHub release](https://img.shields.io/github/v/release/maneesh-bijjula/real-time-collaborative-workspace)](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/releases/latest) [![Release containers](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/actions/workflows/packages.yml/badge.svg)](https://github.com/maneesh-bijjula/real-time-collaborative-workspace/actions/workflows/packages.yml) · [Run the published images](docs/packages.md)
+
 Commonplace is a real-time document editor. Share a link, write in the same paragraph, and see each other’s cursors. If one writer loses their connection, both can keep editing. When they reconnect, their changes merge automatically.
 
 1. Open the demo and select **Try live editing**. No account is required.
